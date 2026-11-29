@@ -123,8 +123,12 @@ class Manager:
         return any([bill for bill in self.bills if bill.apartment == apartment_key and bill.settlement_year == year and bill.settlement_month == month])
 
     def validate_transfers(self) -> list[Transfer]:
-        """Zwraca przelewy, których kwota wykracza poza dopuszczalny zakres."""
+        """Zwraca przelewy, których kwota wykracza poza [min_transfer_amount, max_transfer_amount].
+
+        Granice są włączone do zakresu (kwota równa limitowi jest poprawna).
+        Gdy wszystkie przelewy mieszczą się w limitach, zwraca pustą listę.
+        """
         return [
             transfer for transfer in self.transfers
-            if transfer.amount_pln > self.max_transfer_amount
+            if not (self.min_transfer_amount <= transfer.amount_pln <= self.max_transfer_amount)
         ]
