@@ -2,14 +2,23 @@ from src.models import Apartment, Bill, Parameters, Tenant, TenantSettlement, Tr
 from typing import List, Tuple
 
 class Manager:
-    def __init__(self, parameters: Parameters):
-        self.parameters = parameters 
+    DEFAULT_MIN_TRANSFER_AMOUNT = -5000.0
+    DEFAULT_MAX_TRANSFER_AMOUNT = 10000.0
+
+    def __init__(self, parameters: Parameters,
+                 min_transfer_amount: float = DEFAULT_MIN_TRANSFER_AMOUNT,
+                 max_transfer_amount: float = DEFAULT_MAX_TRANSFER_AMOUNT):
+        self.parameters = parameters
+
+        # Limity kwoty przelewu/zwrotu (wartości ujemne = zwroty)
+        self.min_transfer_amount = min_transfer_amount
+        self.max_transfer_amount = max_transfer_amount
 
         self.apartments = {}
         self.tenants = {}
         self.transfers = []
         self.bills = []
-       
+
         self.load_data()
 
     def load_data(self):
@@ -112,3 +121,14 @@ class Manager:
         if apartment_key not in self.apartments:
             raise ValueError("Apartment key does not exist")
         return any([bill for bill in self.bills if bill.apartment == apartment_key and bill.settlement_year == year and bill.settlement_month == month])
+
+    def validate_transfers(self) -> list[Transfer]:
+        """Zwraca przelewy, których kwota wykracza poza [min_transfer_amount, max_transfer_amount].
+
+        Granice są włączone do zakresu (kwota równa limitowi jest poprawna).
+        Gdy wszystkie przelewy mieszczą się w limitach, zwraca pustą listę.
+        """
+        return [
+            transfer for transfer in self.transfers
+            if not (self.min_transfer_amount <= transfer.amount_pln <= self.max_transfer_amount)
+        ]

@@ -85,3 +85,43 @@ def test_apartment_has_any_bills():
 
     has_bills = manager.has_any_bills('apart-polanka', 2025, 3)
     assert has_bills == False
+
+
+def test_functional_validate_transfer_extreme_values():
+    """
+    Wymagania funkcjonalne dla Managera (Opcja A - walidacja wartości skrajnych):
+    1. Manager posiada konfigurowalne limity kwoty przelewu/zwrotu:
+       - manager.min_transfer_amount (domyślnie np. -5000.0)
+       - manager.max_transfer_amount (domyślnie np. 10000.0)
+    2. Metoda manager.validate_transfers() sprawdza wszystkie przelewy w manager.transfers
+       i zwraca listę przelewów (obiektów Transfer) wykraczających poza przedział
+       [min_transfer_amount, max_transfer_amount].
+    3. Gdy wszystkie przelewy mieszczą się w limitach, metoda zwraca pustą listę [].
+    """
+    manager = Manager(Parameters())
+    manager.min_transfer_amount = -2000.0
+    manager.max_transfer_amount = 5000.0
+
+    base_transfer = manager.transfers[0]
+
+    valid_transfer = base_transfer.model_copy(update={"amount_pln": 2500.0})
+    valid_min_edge = base_transfer.model_copy(update={"amount_pln": -2000.0})
+    valid_max_edge = base_transfer.model_copy(update={"amount_pln": 5000.0})
+    too_low_transfer = base_transfer.model_copy(update={"amount_pln": -2500.0})
+    too_high_transfer = base_transfer.model_copy(update={"amount_pln": 7500.0})
+
+    manager.transfers = [valid_transfer, valid_min_edge, valid_max_edge]
+    assert manager.validate_transfers() == []
+
+    manager.transfers = [
+        valid_transfer,
+        too_low_transfer,
+        valid_max_edge,
+        too_high_transfer,
+    ]
+    invalid_transfers = manager.validate_transfers()
+
+    assert len(invalid_transfers) == 2
+    assert too_low_transfer in invalid_transfers
+    assert too_high_transfer in invalid_transfers
+    assert valid_transfer not in invalid_transfers
